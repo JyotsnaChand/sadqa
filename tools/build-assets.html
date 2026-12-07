@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SADQA asset builder</title>
+<style>body{font:13px/1.4 system-ui;background:#222;color:#eee;margin:16px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<p>Builds optimised WebP images in assets/img from assets/img/source and assets/video.
+Run through tools/serve.js (it accepts POST /save). Crops are fractions: [x, y, w, h].</p>
+<pre id="log"></pre>
+<script>
+const SRC = '../assets/img/source/';
+const VID = '../assets/video/';
+const jobs = [
+  // hero
+  { out: 'hero-nazar-ivory', img: 'nazar-white-2.jpeg', widths: [1000, 640] },
+  { out: 'hero-mehr-poster', vid: 'red-kaftan-video.mp4', t: 1.5, widths: [720] },
+  // categories
+  { out: 'cat-kurta', img: 'nazar-white-1.jpeg', widths: [900, 560] },
+  { out: 'cat-coord', img: 'beige-cordset-resized-1200px.jpg', widths: [900, 560] },
+  { out: 'cat-drapes', img: 'golden-western.jpg', widths: [900, 560] },
+  { out: 'cat-kaftan', img: 'kaftan-1.jpeg', widths: [900, 560] },
+  { out: 'cat-bespoke', img: 'img-7743.jpg', widths: [900, 560] },
+  // products
+  { out: 'p-mehr-1', img: 'kaftan-1.jpeg', widths: [760, 420] },
+  { out: 'p-mehr-2', img: 'kaftaan-2.jpeg', widths: [760, 420] },
+  { out: 'p-coord-black-1', img: 'dress-kriti-sanon-2jpg.jpg', widths: [760, 420] },
+  { out: 'p-coord-black-2', img: 'dress-kriti-sanon-3.jpg', widths: [760, 420] },
+  { out: 'p-golden-1', img: 'golden-western-dress-1.jpg', widths: [760, 420] },
+  { out: 'p-golden-2', img: 'golden-western-dress.jpg', widths: [760, 420] },
+  { out: 'p-golden-3', img: 'golden-western.jpg', widths: [760, 420] },
+  { out: 'p-beige-1', img: 'beige-cord-set-1.jpg', widths: [760, 420] },
+  { out: 'p-beige-2', img: 'beige-cordset-2.jpg', widths: [760, 420] },
+  { out: 'p-beige-3', img: 'beige-cordset-resized-1200px.jpg', widths: [760, 420] },
+  { out: 'p-nineties-1', img: 'orange-dress-2.jpg', widths: [760, 420] },
+  { out: 'p-nineties-2', img: 'orange-dress.jpg', widths: [760, 420] },
+  { out: 'p-nazar-espresso-1', img: 'img-9006.jpg', widths: [760, 420] },
+  { out: 'p-nazar-espresso-2', img: 'img-9006.jpg', crop: [0.16, 0.2, 0.7, 0.6], widths: [760, 420] },
+  { out: 'p-nazar-rust-1', img: 'nazar-orange-1.jpeg', widths: [760, 420] },
+  { out: 'p-nazar-rust-2', img: 'nazar-orange-2.jpeg', widths: [760, 420] },
+  { out: 'p-nazar-ivory-1', img: 'nazar-white-1.jpeg', widths: [760, 420] },
+  { out: 'p-nazar-ivory-2', img: 'nazar-white-2.jpeg', widths: [760, 420] },
+  { out: 'p-nazar-ivory-3', img: 'nazar-white.jpeg', widths: [760, 420] },
+  { out: 'p-midnight-1', img: 'img-7724.jpg', widths: [760, 420] },
+  { out: 'p-midnight-2', img: 'img-7713.jpg', widths: [760, 420] },
+  { out: 'p-midnight-3', img: 'img-7743.jpg', widths: [760, 420] },
+  // story
+  { out: 'story-studio', img: 'img-7713.jpg', widths: [900, 560] },
+  { out: 'story-cutting', img: 'ig-11.jpg', crop: [0, 0.3, 1, 0.68], widths: [360] },
+  // craft macros (4:5)
+  { out: 'craft-evil-eye-poster', vid: 'nazar-rust-orange-under-2mb.mp4', t: 0.4, widths: [720] },
+  { out: 'craft-evil-eye', vid: 'nazar-rust-orange-under-2mb.mp4', t: 0.4, crop: [0.1, 0.06, 0.8, 0.5625], widths: [720, 360] },
+  { out: 'craft-hamsa', img: 'nazar-white.jpeg', crop: [0.31, 0.24, 0.3, 0.25], widths: [360] },
+  { out: 'craft-peacock', img: 'img-9006.jpg', crop: [0.3, 0.33, 0.42, 0.42], widths: [504, 360] },
+  { out: 'craft-chain', vid: 'orange-dress-video-under-2mb.mp4', t: 9, crop: [0, 0.08, 1, 0.703], widths: [720, 360] },
+  { out: 'craft-netjacket', img: 'img-7713.jpg', crop: [0.32, 0.37, 0.4, 0.333], widths: [504, 360] },
+  // instagram
+  { out: 'ig-studio-intro', img: 'ig-01.jpg', widths: [360] },
+  { out: 'ig-beadwork', img: 'ig-02.jpg', widths: [480] },
+  { out: 'ig-lehenga', img: 'ig-07.jpg', widths: [360] },
+  { out: 'ig-anarkali', img: 'ig-08.jpg', widths: [480] },
+  { out: 'ig-hello', img: 'ig-09.jpg', widths: [360] },
+  { out: 'ig-customised', img: 'ig-10.jpg', widths: [360] },
+  { out: 'ig-cutting', img: 'ig-11.jpg', widths: [360] },
+];
+
+const log = (m) => (document.getElementById('log').textContent += m + '\n');
+const only = new URLSearchParams(location.search).get('only');
+
+function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function loadFrame(src, t) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video');
+    v.muted = true; v.preload = 'auto'; v.src = src;
+    v.addEventListener('loadeddata', () => { v.currentTime = t; }, { once: true });
+    v.addEventListener('seeked', () => res(v), { once: true });
+    v.onerror = rej;
+  });
+}
+async function save(canvas, name, type = 'image/webp', q = 0.82) {
+  const data = canvas.toDataURL(type, q);
+  const r = await fetch('/save?dir=assets/img&name=' + encodeURIComponent(name), { method: 'POST', body: data });
+  return (await r.text()) + ' (' + Math.round(data.length * 0.75 / 1024) + ' KB)';
+}
+async function run(job) {
+  const el = job.img ? await loadImg(SRC + job.img) : await loadFrame(VID + job.vid, job.t);
+  const W = el.naturalWidth || el.videoWidth, H = el.naturalHeight || el.videoHeight;
+  const [cx, cy, cw, ch] = job.crop || [0, 0, 1, 1];
+  const sx = cx * W, sy = cy * H, sw = cw * W, sh = ch * H;
+  for (const w of job.widths) {
+    const tw = Math.min(w, Math.round(sw)), th = Math.round(sh * tw / sw);
+    const c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(el, sx, sy, sw, sh, 0, 0, tw, th);
+    log(job.out + '-' + w + ': ' + tw + 'x' + th + ' ' + await save(c, job.out + '-' + w + '.webp'));
+  }
+}
+async function logo() {
+  // Source logo: gold mark + wordmark. Rebuild as a transparent mask, then tint for dark and light grounds.
+  const i = await loadImg(SRC + 'logo.png');
+  const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const corner = [...d.data.slice(0, 4)];
+  log('logo corner rgba ' + corner.join(','));
+  const opaqueDark = corner[3] > 200 && corner[0] + corner[1] + corner[2] < 120;
+  const tint = { gold: [201, 166, 106], kohl: [33, 22, 17], ivory: [243, 236, 223] };
+  for (const [name, rgb] of Object.entries(tint)) {
+    const o = g.createImageData(c.width, c.height);
+    for (let p = 0; p < d.data.length; p += 4) {
+      const r = d.data[p], gg = d.data[p + 1], b = d.data[p + 2], a = d.data[p + 3];
+      let alpha = a;
+      if (opaqueDark) alpha = Math.min(255, Math.max(r, gg, b) * 1.25) * (a / 255);
+      o.data[p] = rgb[0]; o.data[p + 1] = rgb[1]; o.data[p + 2] = rgb[2]; o.data[p + 3] = alpha;
+    }
+    const oc = document.createElement('canvas'); oc.width = c.width; oc.height = c.height;
+    oc.getContext('2d').putImageData(o, 0, 0);
+    log('logo-' + name + ': ' + await save(oc, 'logo-' + name + '.png', 'image/png'));
+    // Peacock mark on its own: the first run of non-empty columns from the left.
+    const colHas = (x) => { for (let y = 0; y < c.height; y++) if (o.data[(y * c.width + x) * 4 + 3] > 20) return true; return false; };
+    let x0 = 0; while (x0 < c.width && !colHas(x0)) x0++;
+    let x1 = x0, gap = 0; while (x1 < c.width && gap < 6) { gap = colHas(x1) ? 0 : gap + 1; x1++; }
+    x1 -= gap;
+    let y0 = 0, y1 = c.height - 1;
+    const rowHas = (y) => { for (let x = x0; x < x1; x++) if (o.data[(y * c.width + x) * 4 + 3] > 20) return true; return false; };
+    while (y0 < y1 && !rowHas(y0)) y0++; while (y1 > y0 && !rowHas(y1)) y1--;
+    const mc = document.createElement('canvas'); mc.width = x1 - x0; mc.height = y1 - y0 + 1;
+    mc.getContext('2d').drawImage(oc, x0, y0, mc.width, mc.height, 0, 0, mc.width, mc.height);
+    log('mark-' + name + ' ' + mc.width + 'x' + mc.height + ': ' + await save(mc, 'mark-' + name + '.png', 'image/png'));
+  }
+}
+(async () => {
+  try {
+    if (!only || only === 'logo') await logo();
+    for (const j of jobs) if (!only || only.split(',').includes(j.out)) await run(j);
+    log('DONE');
+  } catch (e) { log('ERROR ' + (e && e.message || e)); }
+})();
+</script>
+</body>
+</html>
